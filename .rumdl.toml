@@ -1,0 +1,9 @@
+[global]
+disable = [
+    "MD013", # 줄 길이 제한을 두지 않음
+    "MD040", # 코드 펜스에 언어 지정을 강제하지 않음
+]
+extend-enable = ["MD060"] # 테이블도 포맷팅 함
+
+[MD060]
+style = "aligned"

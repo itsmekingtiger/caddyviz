@@ -1,0 +1,209 @@
+{
+  "apps": {
+    "http": {
+      "servers": {
+        "srv0": {
+          "listen": [":443"],
+          "listener_wrappers": [
+            {
+              "wrapper": "layer4",
+              "routes": [
+                {
+                  "match": [{"tls": {"sni": ["legacy.example.com"]}}],
+                  "handle": [
+                    {"handler": "proxy", "upstreams": [{"dial": ["10.0.0.5:443"]}]}
+                  ]
+                }
+              ]
+            },
+            {"wrapper": "tls"}
+          ],
+          "routes": [
+            {
+              "match": [{"host": ["app.example.com"]}],
+              "handle": [
+                {
+                  "handler": "subroute",
+                  "routes": [
+                    {
+                      "group": "group0",
+                      "match": [{"path": ["/api/*"]}],
+                      "handle": [
+                        {
+                          "handler": "subroute",
+                          "routes": [
+                            {
+                              "handle": [
+                                {"handler": "rewrite", "strip_path_prefix": "/api"},
+                                {
+                                  "handler": "reverse_proxy",
+                                  "load_balancing": {
+                                    "selection_policy": {"policy": "least_conn"}
+                                  },
+                                  "upstreams": [
+                                    {"dial": "10.0.0.11:8080"},
+                                    {"dial": "10.0.0.12:8080"}
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "group": "group0",
+                      "handle": [
+                        {
+                          "handler": "subroute",
+                          "routes": [
+                            {
+                              "handle": [
+                                {"handler": "encode", "encodings": {"gzip": {}}},
+                                {
+                                  "handler": "reverse_proxy",
+                                  "upstreams": [{"dial": "localhost:3000"}]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "terminal": true
+            },
+            {
+              "match": [{"host": ["admin.example.com"]}],
+              "handle": [
+                {
+                  "handler": "subroute",
+                  "routes": [
+                    {
+                      "group": "group1",
+                      "match": [{"remote_ip": {"ranges": ["192.168.0.0/16", "10.0.0.0/8"]}}],
+                      "handle": [
+                        {
+                          "handler": "subroute",
+                          "routes": [
+                            {
+                              "handle": [
+                                {
+                                  "handler": "authentication",
+                                  "providers": {
+                                    "http_basic": {
+                                      "accounts": [
+                                        {"username": "admin", "password": "not-a-real-hash"}
+                                      ]
+                                    }
+                                  }
+                                },
+                                {
+                                  "handler": "reverse_proxy",
+                                  "transport": {"protocol": "http", "tls": {}},
+                                  "upstreams": [{"dial": "10.0.0.20:8443"}]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "group": "group1",
+                      "handle": [
+                        {
+                          "handler": "subroute",
+                          "routes": [
+                            {
+                              "handle": [
+                                {
+                                  "handler": "static_response",
+                                  "status_code": 403,
+                                  "body": "Forbidden"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "terminal": true
+            },
+            {
+              "match": [{"host": ["old.example.com"]}],
+              "handle": [
+                {
+                  "handler": "static_response",
+                  "status_code": 308,
+                  "headers": {"Location": ["https://app.example.com{http.request.uri}"]}
+                }
+              ],
+              "terminal": true
+            },
+            {
+              "match": [{"host": ["*.example.com"]}],
+              "handle": [{"handler": "static_response", "abort": true}],
+              "terminal": true
+            }
+          ]
+        },
+        "srv1": {
+          "listen": [":8080"],
+          "automatic_https": {"skip": ["internal.example.com"]},
+          "routes": [
+            {
+              "match": [{"host": ["internal.example.com"]}],
+              "handle": [
+                {"handler": "reverse_proxy", "upstreams": [{"dial": "unix//run/app.sock"}]}
+              ],
+              "terminal": true
+            }
+          ]
+        }
+      }
+    },
+    "layer4": {
+      "servers": {
+        "mixed": {
+          "listen": [":8443"],
+          "routes": [
+            {
+              "match": [{"tls": {"sni": ["db.example.com"]}}],
+              "handle": [
+                {"handler": "tls"},
+                {
+                  "handler": "proxy",
+                  "proxy_protocol": "v2",
+                  "upstreams": [{"dial": ["10.0.0.30:5432"]}]
+                }
+              ]
+            },
+            {
+              "match": [{"ssh": {}}],
+              "handle": [{"handler": "proxy", "upstreams": [{"dial": ["10.0.0.40:22"]}]}]
+            }
+          ]
+        },
+        "dns": {
+          "listen": ["udp/:53"],
+          "routes": [
+            {
+              "handle": [
+                {
+                  "handler": "proxy",
+                  "upstreams": [{"dial": ["udp/1.1.1.1:53"]}, {"dial": ["udp/8.8.8.8:53"]}]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+}

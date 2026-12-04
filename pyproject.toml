@@ -1,0 +1,60 @@
+[project]
+name = "caddyviz"
+version = "0.1.0"
+description = "Visualize Caddy's reverse proxy and caddy-l4 configuration as markdown tables and a mermaid diagram"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+caddyviz = "caddyviz.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.17.6", "ty>=1.1.0"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+# ---------- Ruff ----------
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+preview = true
+select = [
+    "E",
+    "W",
+    "F",
+    "I",
+    "B",
+    "UP",
+    "SIM",
+    "RUF",
+    "ANN",                 # 타입 어노테이션 누락 검사
+    "PYI",                 # 타입 관련 모범 사례
+    "TC",                  # TYPE_CHECKING import 정리
+    "blanket-type-ignore", # 규칙 없는 `# type: ignore` 금지
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["ANN"]
+
+# ---------- ty ----------
+[tool.ty.rules]
+blanket-ignore-comment = "error"
+dynamic-function-decorator-return = "error"
+missing-type-argument = "error"
+possibly-unresolved-reference = "warn"
+unsound-assignment = "error"
+unsound-return = "error"
+unsound-yield = "error"
+unsupported-dynamic-base = "warn"
+
+[tool.ty.analysis]
+strict-equality-semantics = true
+strict-generic-narrowing = true
+respect-type-ignore-comments = false # `# ty: ignore[rule]`만 허용
